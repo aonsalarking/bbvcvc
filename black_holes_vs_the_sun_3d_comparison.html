@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Black Holes vs. The Sun — 3D Scale & Shader Comparison</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020308;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .glass-panel {
+      background: rgba(8, 12, 24, 0.68);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-pill {
+      background: rgba(12, 18, 34, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .bh-tab-active {
+      background: linear-gradient(135deg, rgba(251, 146, 60, 0.25), rgba(56, 189, 248, 0.2));
+      border-color: rgba(251, 191, 36, 0.65) !important;
+      box-shadow: 0 0 20px rgba(251, 146, 60, 0.25);
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].cosmic-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].cosmic-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 2px solid #fff7ed;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.8);
+      cursor: pointer;
+    }
+    input[type="range"].cosmic-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 2px solid #fff7ed;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.8);
+      cursor: pointer;
+    }
+
+    /* Floating 3D HTML Labels */
+    .label-3d {
+      position: fixed;
+      z-index: 10;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+
+    /* Custom Scrollbar for Info Panel */
+    .thin-scroll::-webkit-scrollbar { width: 4px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+    /* Hide scrollbar on mobile selector dock */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    .pulse-dot { animation: pulse-subtle 2.2s infinite ease-in-out; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Labels -->
+  <div id="labels-layer">
+    <div id="label-bh" class="label-3d hidden">
+      <div class="glass-pill px-2.5 py-1 rounded-full text-[11px] font-medium tracking-wide text-amber-200 flex items-center gap-1.5 border border-amber-400/30">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 pulse-dot"></span>
+        <span id="label-bh-text">Sagittarius A*</span>
+      </div>
+      <div class="w-px h-5 bg-gradient-to-b from-amber-400/60 to-transparent mx-auto"></div>
+    </div>
+    <div id="label-sun" class="label-3d hidden">
+      <div class="glass-pill px-2.5 py-1 rounded-full text-[11px] font-medium tracking-wide text-orange-200 flex items-center gap-1.5 border border-orange-400/30">
+        <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
+        <span id="label-sun-text">Our Sun (1.39M km)</span>
+      </div>
+      <div class="w-px h-5 bg-gradient-to-b from-orange-400/60 to-transparent mx-auto"></div>
+    </div>
+    <div id="label-comp" class="label-3d hidden">
+      <div class="glass-pill px-2.5 py-1 rounded-full text-[11px] font-medium tracking-wide text-sky-200 flex items-center gap-1.5 border border-sky-400/30">
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+        <span id="label-comp-text">Companion Star</span>
+      </div>
+      <div class="w-px h-4 bg-gradient-to-b from-sky-400/60 to-transparent mx-auto"></div>
+    </div>
+  </div>
+
+  <!-- Top Header Brand & Quick Controls -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none gap-2">
+    <div class="glass-panel rounded-2xl px-3.5 py-2 pointer-events-auto flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 via-orange-500 to-black border border-amber-300/60 shadow-[0_0_15px_rgba(251,146,60,0.45)] flex items-center justify-center shrink-0">
+        <div class="w-4 h-4 rounded-full bg-black border border-amber-200/80"></div>
+      </div>
+      <div>
+        <h1 class="font-display font-bold text-sm sm:text-base tracking-tight text-white leading-tight">Cosmic Titans</h1>
+        <p class="text-[10px] sm:text-[11px] text-slate-400 leading-tight">5 Famous Black Holes vs. Our Sun</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <!-- Scale Mode Toggle -->
+      <div class="glass-panel rounded-xl p-1 flex items-center gap-1">
+        <button id="btn-scale-artistic" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all bg-amber-500/25 text-amber-200 border border-amber-400/40">
+          Visual
+        </button>
+        <button id="btn-scale-relative" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all text-slate-400 hover:text-white border border-transparent">
+          Log Scale
+        </button>
+      </div>
+
+      <!-- Mobile Info Toggle -->
+      <button id="btn-toggle-info" class="lg:hidden glass-panel rounded-xl px-3 py-2 text-xs font-medium text-slate-200 hover:text-white transition-colors">
+        Data
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Glassmorphic Info Sidebar -->
+  <aside id="info-panel" class="fixed top-16 right-3 bottom-24 sm:bottom-20 w-[calc(100vw-24px)] sm:w-80 z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-all duration-300 translate-x-[115%] lg:translate-x-0 pointer-events-auto">
+    <div class="p-4 border-b border-white/10 flex items-start justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span id="info-type-badge" class="text-[10px] font-mono-tech uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">Supermassive</span>
+          <span id="info-year" class="text-[10px] font-mono-tech text-slate-400">EHT 2022</span>
+        </div>
+        <h2 id="info-name" class="font-display font-bold text-xl text-white tracking-tight">Sagittarius A*</h2>
+        <p id="info-subtitle" class="text-xs text-slate-400 mt-0.5">Heart of the Milky Way Galaxy</p>
+      </div>
+      <button id="btn-close-info" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
+        ✕
+      </button>
+    </div>
+
+    <div class="p-4 space-y-3.5 overflow-y-auto thin-scroll flex-1">
+      <!-- Key Stats Grid -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="rounded-xl bg-white/[0.04] border border-white/10 p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Mass</div>
+          <div id="info-mass" class="font-mono-tech text-sm font-semibold text-white">~4.3M M☉</div>
+        </div>
+        <div class="rounded-xl bg-white/[0.04] border border-white/10 p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Distance</div>
+          <div id="info-distance" class="font-mono-tech text-sm font-semibold text-white">~27,000 ly</div>
+        </div>
+        <div class="col-span-2 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/5 border border-amber-400/20 p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] uppercase tracking-wider text-amber-300/90">Event Horizon vs. Sun</span>
+            <span id="info-ratio" class="font-mono-tech text-[11px] text-amber-300 font-semibold">~18× Sun</span>
+          </div>
+          <div id="info-diameter" class="font-mono-tech text-sm font-semibold text-white">~24 million km</div>
+          <div id="info-scale-note" class="text-[11px] text-slate-400 mt-0.5">Fits comfortably inside Mercury's orbit.</div>
+        </div>
+      </div>
+
+      <!-- Scientific Facts -->
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5 font-medium">Key Observations</div>
+        <p id="info-desc" class="text-xs leading-relaxed text-slate-300">
+          Directly imaged by the Event Horizon Telescope collaboration in 2022, Sagittarius A* anchors our Milky Way galaxy with a flickering golden-amber accretion flow.
+        </p>
+      </div>
+
+      <!-- Controls Section -->
+      <div class="pt-2 border-t border-white/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="slider-speed" class="text-[11px] text-slate-300 font-medium">Accretion Speed</label>
+          <span id="speed-val" class="font-mono-tech text-[11px] text-amber-300">1.0×</span>
+        </div>
+        <input id="slider-speed" type="range" min="0" max="2.5" step="0.1" value="1.0" class="w-full cosmic-slider" />
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-toggle-grid" class="px-2.5 py-2 rounded-xl text-[11px] font-medium border transition-all bg-sky-500/20 border-sky-400/40 text-sky-200 flex items-center justify-center gap-1.5">
+            <span>Spacetime Grid</span>
+          </button>
+          <button id="btn-toggle-labels" class="px-2.5 py-2 rounded-xl text-[11px] font-medium border transition-all bg-sky-500/20 border-sky-400/40 text-sky-200 flex items-center justify-center gap-1.5">
+            <span>3D Labels</span>
+          </button>
+        </div>
+
+        <button id="btn-reset-cam" class="w-full px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-slate-200 transition-colors">
+          Reset Camera View
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Selector Dock -->
+  <nav class="fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div id="selector-dock" class="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pointer-events-auto">
+      <!-- Populated by JS -->
+    </div>
+  </nav>
+
+  <!-- WebGL Fallback Message -->
+  <div id="webgl-error" class="fixed inset-0 z-50 bg-[#020308] hidden items-center justify-center p-6 text-center">
+    <div class="glass-panel rounded-3xl p-8 max-w-md border border-red-500/30">
+      <div class="text-3xl mb-3">🌌</div>
+      <h2 class="font-display font-bold text-xl text-white mb-2">WebGL Unavailable</h2>
+      <p class="text-sm text-slate-300 leading-relaxed">
+        Your browser or device could not initialize WebGL for 3D shader rendering. Please try enabling hardware acceleration or using a modern browser like Chrome, Firefox, Edge, or Safari.
+      </p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. BLACK HOLE DATA DEFINITIONS
+    // =========================================================================
+    const BLACK_HOLES = [
+      {
+        id: 'sgra',
+        name: 'Sagittarius A*',
+        shortName: 'Sgr A*',
+        type: 'Supermassive',
+        year: 'EHT 2022',
+        subtitle: 'Heart of the Milky Way Galaxy',
+        mass: '~4.3M M☉',
+        distance: '~27,000 ly',
+        diameter: '~24 million km',
+        ratio: '~18× Sun',
+        scaleNote: "Fits comfortably inside Mercury's orbit.",
+        desc: 'Directly imaged by the Event Horizon Telescope in May 2022. Gas orbits near the speed of light around its event horizon, producing a turbulent, flickering golden-amber accretion disk.',
+        // Visual parameters
+        artisticRadius: 2.3,
+        artisticSunRadius: 1.15,
+        logRadius: 2.4,
+        logSunRadius: 0.72,
+        gravityDepth: 3.4,
+        diskInner: 1.25,
+        diskOuter: 4.1,
+        diskColorHot: new THREE.Color(0xfff1c9),
+        diskColorMid: new THREE.Color(0xff9922),
+        diskColorCool: new THREE.Color(0x7a1f05),
+        photonColor: new THREE.Color(0xffd27a),
+        lensOpacity: 0.92,
+        diskOpacity: 1.0,
+        hasJets: false,
+        hasCompanion: false,
+        dopplerStrength: 0.65,
+        turbulence: 1.0,
+        cameraOffset: new THREE.Vector3(0, 4.2, 16.5),
+        sunOffsetX: -7.2
+      },
+      {
+        id: 'm87',
+        name: 'M87*',
+        shortName: 'M87*',
+        type: 'Supermassive',
+        year: 'EHT 2019',
+        subtitle: 'Messier 87 Elliptical Galaxy',
+        mass: '~6.5B M☉',
+        distance: '~53.5M ly',
+        diameter: '~40 billion km',
+        ratio: '~28,000× Sun',
+        scaleNote: 'Wider than our entire Solar System.',
+        desc: 'The first black hole ever directly photographed (2019). It blasts twin relativistic plasma jets extending thousands of light-years perpendicular to its swirling, superheated accretion disk.',
+        artisticRadius: 2.8,
+        artisticSunRadius: 0.85,
+        logRadius: 4.5,
+        logSunRadius: 0.24,
+        gravityDepth: 5.5,
+        diskInner: 1.22,
+        diskOuter: 4.3,
+        diskColorHot: new THREE.Color(0xffe7ba),
+        diskColorMid: new THREE.Color(0xff6b1a),
+        diskColorCool: new THREE.Color(0x521208),
+        photonColor: new THREE.Color(0xffb35c),
+        lensOpacity: 0.95,
+        diskOpacity: 1.0,
+        hasJets: true,
+        hasCompanion: false,
+        dopplerStrength: 0.8,
+        turbulence: 1.2,
+        cameraOffset: new THREE.Vector3(0, 5.2, 20.5),
+        sunOffsetX: -8.8
+      },
+      {
+        id: 'cygx1',
+        name: 'Cygnus X-1',
+        shortName: 'Cyg X-1',
+        type: 'Stellar-Mass',
+        year: '1971',
+        subtitle: 'Iconic X-Ray Binary System',
+        mass: '~21.2 M☉',
+        distance: '~7,200 ly',
+        diameter: '~90 km',
+        ratio: '~0.00006× Sun',
+        scaleNote: 'Microscopic speck compared to our Sun.',
+        desc: 'The first widely accepted black hole discovery (1971), famously subject to a bet between Stephen Hawking and Kip Thorne. It actively siphons plasma from blue supergiant HDE 226868.',
+        artisticRadius: 1.4,
+        artisticSunRadius: 2.1,
+        logRadius: 0.16,
+        logSunRadius: 2.8,
+        gravityDepth: 1.5,
+        diskInner: 1.3,
+        diskOuter: 4.6,
+        diskColorHot: new THREE.Color(0xe0f7ff),
+        diskColorMid: new THREE.Color(0x38bdf8),
+        diskColorCool: new THREE.Color(0x1e3a8a),
+        photonColor: new THREE.Color(0x7dd3fc),
+        lensOpacity: 0.85,
+        diskOpacity: 0.95,
+        hasJets: false,
+        hasCompanion: true,
+        companionType: 'supergiant',
+        companionName: 'HDE 226868 (Blue Supergiant)',
+        dopplerStrength: 0.72,
+        turbulence: 1.45,
+        cameraOffset: new THREE.Vector3(0, 4.0, 17.5),
+        sunOffsetX: -8.2
+      },
+      {
+        id: 'ton618',
+        name: 'TON 618',
+        shortName: 'TON 618',
+        type: 'Ultramassive',
+        year: '1957 / 1970',
+        subtitle: 'Hyperluminous Quasar Monster',
+        mass: '~66B M☉',
+        distance: '~10.8B ly',
+        diameter: '~240–390B km',
+        ratio: '~200,000+× Sun',
+        scaleNote: "Dozens of times wider than Neptune's orbit.",
+        desc: 'One of the largest known black holes in the universe. Its blindingly luminous quasar accretion disk outshines entire galaxies by more than 100 trillion times the brightness of our Sun.',
+        artisticRadius: 3.1,
+        artisticSunRadius: 0.72,
+        logRadius: 5.5,
+        logSunRadius: 0.14,
+        gravityDepth: 6.8,
+        diskInner: 1.2,
+        diskOuter: 4.8,
+        diskColorHot: new THREE.Color(0xffffff),
+        diskColorMid: new THREE.Color(0x93c5fd),
+        diskColorCool: new THREE.Color(0x6366f1),
+        photonColor: new THREE.Color(0xbfdbfe),
+        lensOpacity: 1.0,
+        diskOpacity: 1.0,
+        hasJets: true,
+        hasCompanion: false,
+        dopplerStrength: 0.9,
+        turbulence: 1.7,
+        cameraOffset: new THREE.Vector3(0, 6.2, 24.5),
+        sunOffsetX: -10.5
+      },
+      {
+        id: 'gaiabh1',
+        name: 'Gaia BH1',
+        shortName: 'Gaia BH1',
+        type: 'Dormant Stellar',
+        year: '2022',
+        subtitle: 'Closest Known Black Hole to Earth',
+        mass: '~9.6 M☉',
+        distance: '~1,560 ly',
+        diameter: '~57 km',
+        ratio: '~0.00004× Sun',
+        scaleNote: 'Roughly the width of a small city.',
+        desc: 'Discovered using ESA\'s Gaia spacecraft. Unlike active quasars, Gaia BH1 is dormant and stealthy—lacking a bright accretion disk—quietly orbiting a Sun-like companion star.',
+        artisticRadius: 1.35,
+        artisticSunRadius: 2.0,
+        logRadius: 0.13,
+        logSunRadius: 2.6,
+        gravityDepth: 1.1,
+        diskInner: 1.25,
+        diskOuter: 2.6,
+        diskColorHot: new THREE.Color(0x60a5fa),
+        diskColorMid: new THREE.Color(0x1e293b),
+        diskColorCool: new THREE.Color(0x020617),
+        photonColor: new THREE.Color(0x64748b),
+        lensOpacity: 0.35,
+        diskOpacity: 0.12,
+        hasJets: false,
+        hasCompanion: true,
+        companionType: 'sunlike',
+        companionName: 'Sun-like Companion Star',
+        dopplerStrength: 0.2,
+        turbulence: 0.4,
+        cameraOffset: new THREE.Vector3(0, 3.8, 16.0),
+        sunOffsetX: -7.5
+      }
+    ];
+
+    // =========================================================================
+    // 2. WEBGL INITIALIZATION & FALLBACK
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      document.getElementById('webgl-error').classList.remove('hidden');
+      document.getElementById('webgl-error').classList.add('flex');
+      throw e;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020308);
+    scene.fog = new THREE.FogExp2(0x020308, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
+    camera.position.set(0, 4.2, 16.5);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4.0;
+    controls.maxDistance = 60.0;
+    controls.target.set(-1.5, 0, 0);
+
+    // State
+    let currentIndex = 0;
+    let scaleMode = 'artistic'; // 'artistic' | 'relative'
+    let diskSpeed = 1.0;
+    let showGrid = true;
+    let showLabels = true;
+    const targetCamPos = camera.position.clone();
+    const targetLookAt = controls.target.clone();
+    let isTransitioning = false;
+
+    // =========================================================================
+    // 3. PROCEDURAL STARFIELD & NEBULA DUST
+    // =========================================================================
+    function createStarfield() {
+      const geo = new THREE.BufferGeometry();
+      const count = 4200;
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const r = 65 + Math.random() * 140;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.cos(phi);
+        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+        const tint = Math.random();
+        if (tint < 0.25) c.setHex(0x93c5fd);
+        else if (tint < 0.5) c.setHex(0xffffff);
+        else if (tint < 0.78) c.setHex(0xfde68a);
+        else c.setHex(0xfdba74);
+        const bright = 0.4 + Math.random() * 0.6;
+        colors[i * 3] = c.r * bright;
+        colors[i * 3 + 1] = c.g * bright;
+        colors[i * 3 + 2] = c.b * bright;
+      }
+
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mat = new THREE.PointsMaterial({
+        size: 0.42,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      return new THREE.Points(geo, mat);
+    }
+    scene.add(createStarfield());
+
+    function createGlowTexture(innerColor, midColor, outerColor = 'rgba(0,0,0,0)') {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+      grad.addColorStop(0.0, innerColor);
+      grad.addColorStop(0.32, midColor);
+      grad.addColorStop(1.0, outerColor);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // Subtle cosmic nebula clouds
+    const nebulaTexBlue = createGlowTexture('rgba(56,189,248,0.12)', 'rgba(30,58,138,0.06)');
+    const nebulaTexAmber = createGlowTexture('rgba(251,146,60,0.1)', 'rgba(124,45,18,0.04)');
+    for (let i = 0; i < 6; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: i % 2 === 0 ? nebulaTexBlue : nebulaTexAmber,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true
+      }));
+      sp.position.set((Math.random() - 0.5) * 90, (Math.random() - 0.5) * 35, -35 - Math.random() * 45);
+      const s = 45 + Math.random() * 40;
+      sp.scale.set(s, s * 0.7, 1);
+      scene.add(sp);
+    }
+
+    // =========================================================================
+    // 4. CURVED SPACETIME GRAVITY-WELL GRID
+    // =========================================================================
+    const gridUniforms = {
+      uTime: { value: 0 },
+      uDepth: { value: 3.4 },
+      uBhPos: { value: new THREE.Vector3(2.2, 0, 0) },
+      uColor: { value: new THREE.Color(0x38bdf8) }
+    };
+
+    const gridGeo = new THREE.PlaneGeometry(54, 54, 68, 68);
+    gridGeo.rotateX(-Math.PI / 2);
+
+    const gridMat = new THREE.ShaderMaterial({
+      uniforms: gridUniforms,
+      transparent: true,
+      depthWrite: false,
+      wireframe: true,
+      vertexShader: `
+        uniform float uDepth;
+        uniform vec3 uBhPos;
+        varying float vDist;
+        varying float vWarp;
+        void main() {
+          vec3 p = position;
+          float d = length(p.xz - uBhPos.xz);
+          float well = -uDepth / (0.35 * d + 1.0);
+          p.y += well;
+          vDist = d;
+          vWarp = abs(well);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying float vDist;
+        varying float vWarp;
+        void main() {
+          float fade = smoothstep(27.0, 5.0, vDist);
+          vec3 col = mix(uColor, vec3(0.98, 0.72, 0.25), clamp(vWarp * 0.35, 0.0, 1.0));
+          float alpha = fade * (0.14 + vWarp * 0.14);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const spacetimeGrid = new THREE.Mesh(gridGeo, gridMat);
+    spacetimeGrid.position.y = -4.2;
+    scene.add(spacetimeGrid);
+
+    // =========================================================================
+    // 5. BLACK HOLE GROUP & CUSTOM GLSL SHADERS
+    // =========================================================================
+    const bhGroup = new THREE.Group();
+    bhGroup.position.set(2.2, 0, 0);
+    scene.add(bhGroup);
+
+    // Event Horizon Core (Pitch Black)
+    const horizonGeo = new THREE.SphereGeometry(1, 64, 64);
+    const horizonMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const eventHorizon = new THREE.Mesh(horizonGeo, horizonMat);
+    bhGroup.add(eventHorizon);
+
+    // Razor-thin Fresnel Photon Ring
+    const photonUniforms = {
+      uColor: { value: new THREE.Color(0xffd27a) },
+      uOpacity: { value: 0.92 }
+    };
+    const photonMat = new THREE.ShaderMaterial({
+      uniforms: photonUniforms,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float fresnel = 1.0 - max(dot(vNormal, vViewDir), 0.0);
+          float ring = pow(fresnel, 5.5) * 2.2;
+          gl_FragColor = vec4(uColor * 1.4, ring * uOpacity);
+        }
+      `
+    });
+    const photonSphere = new THREE.Mesh(new THREE.SphereGeometry(1.035, 64, 64), photonMat);
+    bhGroup.add(photonSphere);
+
+    // Swirling Accretion Disk with Doppler Beaming Shader
+    const diskUniforms = {
+      uTime: { value: 0 },
+      uInner: { value: 1.25 },
+      uOuter: { value: 4.1 },
+      uColorHot: { value: new THREE.Color(0xfff1c9) },
+      uColorMid: { value: new THREE.Color(0xff9922) },
+      uColorCool: { value: new THREE.Color(0x7a1f05) },
+      uDoppler: { value: 0.65 },
+      uTurbulence: { value: 1.0 },
+      uOpacity: { value: 1.0 }
+    };
+
+    const diskShaderVert = `
+      varying vec3 vPos;
+      varying vec2 vUv;
+      void main() {
+        vPos = position;
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+
+    const diskShaderFrag = `
+      uniform float uTime;
+      uniform float uInner;
+      uniform float uOuter;
+      uniform vec3 uColorHot;
+      uniform vec3 uColorMid;
+      uniform vec3 uColorCool;
+      uniform float uDoppler;
+      uniform float uTurbulence;
+      uniform float uOpacity;
+      varying vec3 vPos;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p *= 2.04;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        float r = length(vPos.xy);
+        if (r < uInner || r > uOuter) discard;
+
+        float normR = (r - uInner) / (uOuter - uInner);
+        float angle = atan(vPos.y, vPos.x);
+
+        // Differential Keplerian-like rotation
+        float swirl = angle + uTime * (1.4 / (normR + 0.35)) - normR * 7.5;
+        vec2 uvNoise = vec2(cos(swirl) * r * 1.15, sin(swirl) * r * 1.15);
+        float n = fbm(uvNoise * (1.2 + uTurbulence * 0.4) + uTime * 0.2);
+        float rings = 0.5 + 0.5 * sin(normR * 28.0 - uTime * 1.5 + n * 5.0);
+
+        float edgeFade = smoothstep(0.0, 0.14, normR) * smoothstep(1.0, 0.25, normR);
+
+        // Doppler beaming: left side rushing toward viewer -> brighter & cooler blue-white tint
+        float dopplerFactor = -vPos.x / max(r, 0.001);
+        float brightness = 1.0 + dopplerFactor * uDoppler * 0.72;
+
+        vec3 baseCol = mix(uColorHot, uColorMid, smoothstep(0.0, 0.48, normR));
+        baseCol = mix(baseCol, uColorCool, smoothstep(0.45, 1.0, normR));
+
+        // Subtle blue-white boost on approaching side, warm red shift on receding side
+        vec3 shiftCol = mix(vec3(1.15, 0.72, 0.48), vec3(0.92, 1.05, 1.25), clamp(dopplerFactor * 0.5 + 0.5, 0.0, 1.0));
+        vec3 finalCol = baseCol * shiftCol * brightness * (0.55 + n * 0.85 + rings * 0.3);
+
+        float alpha = edgeFade * (0.35 + 0.65 * n) * uOpacity;
+        gl_FragColor = vec4(finalCol, clamp(alpha, 0.0, 1.0));
+      }
+    `;
+
+    const diskGeo = new THREE.RingGeometry(1.15, 5.2, 128, 8);
+    const diskMat = new THREE.ShaderMaterial({
+      uniforms: diskUniforms,
+      vertexShader: diskShaderVert,
+      fragmentShader: diskShaderFrag,
+      side: THREE.DoubleSide,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const accretionDisk = new THREE.Mesh(diskGeo, diskMat);
+    accretionDisk.rotation.x = Math.PI * 0.44;
+    accretionDisk.rotation.y = -0.14;
+    bhGroup.add(accretionDisk);
+
+    // Gravitational Lensing Halo (Gargantua-style bent top & bottom light)
+    const lensGeo = new THREE.RingGeometry(1.06, 2.35, 128, 4);
+    const lensUniforms = {
+      uTime: diskUniforms.uTime,
+      uInner: { value: 1.08 },
+      uOuter: { value: 2.35 },
+      uColorHot: diskUniforms.uColorHot,
+      uColorMid: diskUniforms.uColorMid,
+      uColorCool: diskUniforms.uColorCool,
+      uDoppler: { value: 0.4 },
+      uTurbulence: diskUniforms.uTurbulence,
+      uOpacity: { value: 0.78 }
+    };
+    const lensMat = new THREE.ShaderMaterial({
+      uniforms: lensUniforms,
+      vertexShader: diskShaderVert,
+      fragmentShader: diskShaderFrag,
+      side: THREE.DoubleSide,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const lensHalo = new THREE.Mesh(lensGeo, lensMat);
+    bhGroup.add(lensHalo);
+
+    // Relativistic Plasma Jets (for M87* and TON 618)
+    const jetsGroup = new THREE.Group();
+    const jetGeo = new THREE.CylinderGeometry(0.08, 0.95, 18, 32, 1, true);
+    const jetMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: diskUniforms.uTime,
+        uColor: { value: new THREE.Color(0x60a5fa) }
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        void main() {
+          float fade = smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.05, vUv.y);
+          float core = 0.65 + 0.35 * sin(vUv.y * 28.0 - uTime * 8.0);
+          gl_FragColor = vec4(uColor * 1.6, fade * core * 0.48);
+        }
+      `
+    });
+    const jetTop = new THREE.Mesh(jetGeo, jetMat);
+    jetTop.position.y = 9.5;
+    jetTop.rotation.x = Math.PI;
+    const jetBot = new THREE.Mesh(jetGeo, jetMat);
+    jetBot.position.y = -9.5;
+    jetsGroup.add(jetTop, jetBot);
+    jetsGroup.rotation.z = -0.14;
+    bhGroup.add(jetsGroup);
+
+    // =========================================================================
+    // 6. THE SUN (CUSTOM PLASMA / GRANULATION GLSL SHADER)
+    // =========================================================================
+    const sunGroup = new THREE.Group();
+    sunGroup.position.set(-7.2, 0, 0);
+    scene.add(sunGroup);
+
+    const sunUniforms = {
+      uTime: { value: 0 },
+      uColorA: { value: new THREE.Color(0xff4500) },
+      uColorB: { value: new THREE.Color(0xffae00) },
+      uColorC: { value: new THREE.Color(0xfff6c2) }
+    };
+
+    const sunMat = new THREE.ShaderMaterial({
+      uniforms: sunUniforms,
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vPos;
+        varying vec3 vViewDir;
+        void main() {
+          vPos = position;
+          vNormal = normalize(normalMatrix * normal);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        uniform vec3 uColorC;
+        varying vec3 vNormal;
+        varying vec3 vPos;
+        varying vec3 vViewDir;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        float noise(vec3 x) {
+          vec3 i = floor(x);
+          vec3 f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z
+          );
+        }
+
+        float fbm(vec3 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p *= 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec3 nPos = normalize(vPos);
+          float g = fbm(nPos * 5.2 + vec3(uTime * 0.18, -uTime * 0.12, uTime * 0.09));
+          float g2 = fbm(nPos * 10.5 - uTime * 0.25);
+          float plasma = clamp(g * 0.7 + g2 * 0.45, 0.0, 1.0);
+
+          vec3 col = mix(uColorA, uColorB, smoothstep(0.2, 0.65, plasma));
+          col = mix(col, uColorC, smoothstep(0.62, 0.96, plasma));
+
+          float rim = 1.0 - max(dot(vNormal, vViewDir), 0.0);
+          col += vec3(1.0, 0.55, 0.15) * pow(rim, 3.0) * 1.1;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 48), sunMat);
+    sunGroup.add(sunMesh);
+
+    const sunCorona = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(255,225,140,0.9)', 'rgba(255,115,20,0.35)'),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false
+    }));
+    sunCorona.scale.set(4.6, 4.6, 1);
+    sunGroup.add(sunCorona);
+
+    // =========================================================================
+    // 7. COMPANION STAR & SIPHONING STREAM (Cygnus X-1 & Gaia BH1)
+    // =========================================================================
+    const companionGroup = new THREE.Group();
+    companionGroup.visible = false;
+    bhGroup.add(companionGroup);
+
+    const compMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd });
+    const compMesh = new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 32), compMat);
+    companionGroup.add(compMesh);
+
+    const compGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(200,235,255,0.85)', 'rgba(56,189,248,0.3)'),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false
+    }));
+    compGlow.scale.set(3.8, 3.8, 1);
+    compMesh.add(compGlow);
+
+    // Siphoning gas stream curve for Cygnus X-1
+    const streamPoints = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      streamPoints.push(new THREE.Vector3(
+        THREE.MathUtils.lerp(5.2, 1.1, t),
+        Math.sin(t * Math.PI) * 0.85,
+        Math.sin(t * Math.PI * 2) * 0.35
+      ));
+    }
+    const streamCurve = new THREE.CatmullRomCurve3(streamPoints);
+    const streamGeo = new THREE.TubeGeometry(streamCurve, 32, 0.12, 12, false);
+    const streamMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const gasStream = new THREE.Mesh(streamGeo, streamMat);
+    companionGroup.add(gasStream);
+
+    // =========================================================================
+    // 8. UI & SELECTION LOGIC
+    // =========================================================================
+    const dock = document.getElementById('selector-dock');
+
+    function buildDock() {
+      dock.innerHTML = '';
+      BLACK_HOLES.forEach((bh, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-2 rounded-xl text-xs font-medium transition-all border whitespace-nowrap shrink-0 ${
+          idx === currentIndex
+            ? 'bh-tab-active text-white'
+            : 'border-transparent text-slate-400 hover:text-white hover:bg-white/5'
+        }`;
+        btn.textContent = bh.shortName;
+        btn.addEventListener('click', () => selectBlackHole(idx));
+        dock.appendChild(btn);
+      });
+    }
+
+    function applyBlackHole(bh) {
+      // Update Info Panel
+      document.getElementById('info-type-badge').textContent = bh.type;
+      document.getElementById('info-year').textContent = bh.year;
+      document.getElementById('info-name').textContent = bh.name;
+      document.getElementById('info-subtitle').textContent = bh.subtitle;
+      document.getElementById('info-mass').textContent = bh.mass;
+      document.getElementById('info-distance').textContent = bh.distance;
+      document.getElementById('info-diameter').textContent = bh.diameter;
+      document.getElementById('info-ratio').textContent = bh.ratio;
+      document.getElementById('info-scale-note').textContent = bh.scaleNote;
+      document.getElementById('info-desc').textContent = bh.desc;
+      document.getElementById('label-bh-text').textContent = bh.name;
+
+      // Update Shader Uniforms
+      diskUniforms.uInner.value = bh.diskInner;
+      diskUniforms.uOuter.value = bh.diskOuter;
+      diskUniforms.uColorHot.value.copy(bh.diskColorHot);
+      diskUniforms.uColorMid.value.copy(bh.diskColorMid);
+      diskUniforms.uColorCool.value.copy(bh.diskColorCool);
+      diskUniforms.uDoppler.value = bh.dopplerStrength;
+      diskUniforms.uTurbulence.value = bh.turbulence;
+      diskUniforms.uOpacity.value = bh.diskOpacity;
+
+      photonUniforms.uColor.value.copy(bh.photonColor);
+      photonUniforms.uOpacity.value = bh.lensOpacity;
+      lensUniforms.uOpacity.value = bh.lensOpacity * 0.78;
+
+      jetsGroup.visible = bh.hasJets;
+      jetMat.uniforms.uColor.value.copy(bh.id === 'ton618' ? new THREE.Color(0x93c5fd) : new THREE.Color(0x60a5fa));
+
+      // Companion star setup
+      companionGroup.visible = bh.hasCompanion;
+      if (bh.hasCompanion) {
+        const isSupergiant = bh.companionType === 'supergiant';
+        compMesh.position.set(isSupergiant ? 5.6 : 5.2, 0.2, -1.2);
+        compMesh.scale.setScalar(isSupergiant ? 1.45 : 0.72);
+        compMat.color.setHex(isSupergiant ? 0x93c5fd : 0xfde68a);
+        compGlow.material.map = isSupergiant
+          ? createGlowTexture('rgba(200,235,255,0.85)', 'rgba(56,189,248,0.3)')
+          : createGlowTexture('rgba(255,235,165,0.8)', 'rgba(245,158,11,0.25)');
+        gasStream.visible = isSupergiant;
+        document.getElementById('label-comp-text').textContent = bh.companionName;
+      }
+
+      // Gravity well
+      gridUniforms.uDepth.value = bh.gravityDepth;
+      gridUniforms.uColor.value.copy(bh.id === 'ton618' ? new THREE.Color(0x818cf8) : new THREE.Color(0x38bdf8));
+
+      // Target Scales & Positions
+      const bhScale = scaleMode === 'artistic' ? bh.artisticRadius : bh.logRadius;
+      const sunScale = scaleMode === 'artistic' ? bh.artisticSunRadius : bh.logSunRadius;
+      bhGroup.scale.setScalar(bhScale);
+      sunGroup.scale.setScalar(sunScale);
+
+      const offsetSunX = scaleMode === 'artistic' ? bh.sunOffsetX : -(bhScale * 1.4 + sunScale * 1.6 + 2.8);
+      sunGroup.position.set(offsetSunX, 0, 0);
+      bhGroup.position.set(2.0, 0, 0);
+      gridUniforms.uBhPos.value.copy(bhGroup.position);
+
+      // Smooth Camera Transition
+      targetCamPos.copy(bh.cameraOffset);
+      if (scaleMode === 'relative' && (bh.id === 'ton618' || bh.id === 'm87')) {
+        targetCamPos.z += 12;
+        targetCamPos.y += 4;
+      }
+      targetLookAt.set((bhGroup.position.x + sunGroup.position.x) * 0.42, 0, 0);
+      isTransitioning = true;
+
+      buildDock();
+    }
+
+    function selectBlackHole(idx) {
+      currentIndex = idx;
+      applyBlackHole(BLACK_HOLES[idx]);
+    }
+
+    // UI Controls Wiring
+    const btnArtistic = document.getElementById('btn-scale-artistic');
+    const btnRelative = document.getElementById('btn-scale-relative');
+
+    function setScaleMode(mode) {
+      scaleMode = mode;
+      if (mode === 'artistic') {
+        btnArtistic.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all bg-amber-500/25 text-amber-200 border border-amber-400/40';
+        btnRelative.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all text-slate-400 hover:text-white border border-transparent';
+      } else {
+        btnRelative.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all bg-amber-500/25 text-amber-200 border border-amber-400/40';
+        btnArtistic.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all text-slate-400 hover:text-white border border-transparent';
+      }
+      applyBlackHole(BLACK_HOLES[currentIndex]);
+    }
+
+    btnArtistic.addEventListener('click', () => setScaleMode('artistic'));
+    btnRelative.addEventListener('click', () => setScaleMode('relative'));
+
+    document.getElementById('slider-speed').addEventListener('input', (e) => {
+      diskSpeed = parseFloat(e.target.value);
+      document.getElementById('speed-val').textContent = diskSpeed.toFixed(1) + '×';
+    });
+
+    const btnGrid = document.getElementById('btn-toggle-grid');
+    btnGrid.addEventListener('click', () => {
+      showGrid = !showGrid;
+      spacetimeGrid.visible = showGrid;
+      btnGrid.className = `px-2.5 py-2 rounded-xl text-[11px] font-medium border transition-all flex items-center justify-center gap-1.5 ${
+        showGrid ? 'bg-sky-500/20 border-sky-400/40 text-sky-200' : 'bg-white/5 border-white/10 text-slate-400'
+      }`;
+    });
+
+    const btnLabels = document.getElementById('btn-toggle-labels');
+    btnLabels.addEventListener('click', () => {
+      showLabels = !showLabels;
+      btnLabels.className = `px-2.5 py-2 rounded-xl text-[11px] font-medium border transition-all flex items-center justify-center gap-1.5 ${
+        showLabels ? 'bg-sky-500/20 border-sky-400/40 text-sky-200' : 'bg-white/5 border-white/10 text-slate-400'
+      }`;
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      applyBlackHole(BLACK_HOLES[currentIndex]);
+    });
+
+    // Mobile Info Panel Drawer
+    const infoPanel = document.getElementById('info-panel');
+    document.getElementById('btn-toggle-info').addEventListener('click', () => {
+      infoPanel.classList.toggle('translate-x-[115%]');
+    });
+    document.getElementById('btn-close-info').addEventListener('click', () => {
+      infoPanel.classList.add('translate-x-[115%]');
+    });
+
+    controls.addEventListener('start', () => { isTransitioning = false; });
+
+    // =========================================================================
+    // 9. 3D LABEL PROJECTION HELPER
+    // =========================================================================
+    const labelBh = document.getElementById('label-bh');
+    const labelSun = document.getElementById('label-sun');
+    const labelComp = document.getElementById('label-comp');
+    const tmpV = new THREE.Vector3();
+
+    function projectLabel(el, worldPos, visible) {
+      if (!visible || !showLabels) {
+        el.classList.add('hidden');
+        return;
+      }
+      tmpV.copy(worldPos).project(camera);
+      if (tmpV.z > 1) {
+        el.classList.add('hidden');
+        return;
+      }
+      const x = (tmpV.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 10. ANIMATION LOOP & RESIZE
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      diskUniforms.uTime.value += dt * diskSpeed;
+      sunUniforms.uTime.value = elapsed;
+      gridUniforms.uTime.value = elapsed;
+
+      // Billboard the lensing halo to always face the camera
+      lensHalo.quaternion.copy(camera.quaternion);
+
+      // Orbit companion star subtly when visible
+      if (companionGroup.visible) {
+        const orbitAngle = elapsed * 0.18;
+        companionGroup.rotation.y = Math.sin(orbitAngle) * 0.18;
+      }
+
+      if (isTransitioning) {
+        camera.position.lerp(targetCamPos, 0.06);
+        controls.target.lerp(targetLookAt, 0.06);
+        if (camera.position.distanceTo(targetCamPos) < 0.08) {
+          isTransitioning = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      // Update floating labels
+      const bh = BLACK_HOLES[currentIndex];
+      const bhLabelPos = bhGroup.position.clone().add(new THREE.Vector3(0, bhGroup.scale.y * 1.45 + 0.6, 0));
+      const sunLabelPos = sunGroup.position.clone().add(new THREE.Vector3(0, sunGroup.scale.y * 1.2 + 0.6, 0));
+      projectLabel(labelBh, bhLabelPos, true);
+      projectLabel(labelSun, sunLabelPos, true);
+
+      if (bh.hasCompanion) {
+        const cw = new THREE.Vector3();
+        compMesh.getWorldPosition(cw);
+        cw.y += 1.6;
+        projectLabel(labelComp, cw, true);
+      } else {
+        labelComp.classList.add('hidden');
+      }
+    }
+
+    // Boot
+    selectBlackHole(0);
+    window.onload = () => animate();
+  </script>
+</body>
+</html>
